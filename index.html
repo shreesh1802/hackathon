@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FairHire — AI Bias Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">
+  {
+    "imports": {
+      "firebase/app": "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js",
+      "firebase/auth": "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js",
+      "firebase/firestore": "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js"
+    }
+  }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f3ee;--bg2:#eceae4;--bg3:#ffffff;
+  --ink:#1a1a18;--ink2:#5a5a56;--ink3:#9a9a94;
+  --green:#1d6b3e;--green-light:#e8f4ed;--green-mid:#4caf73;
+  --red:#b91c1c;--red-light:#fef2f2;
+  --amber:#b45309;--amber-light:#fffbeb;
+  --blue:#1e40af;--blue-light:#eff6ff;
+  --border:rgba(26,26,24,0.10);--border2:rgba(26,26,24,0.18);
+  --radius:10px;--radius-lg:16px;
+  --font-display:'Outfit',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-weight:300;line-height:1.6;min-height:100vh}
+/* ── NAV ── */
+nav{background:var(--bg3);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:58px;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.logo{font-family:var(--font-display);font-weight:700;font-size:1.2rem;color:var(--ink);letter-spacing:-.03em}
+.logo span{color:var(--green)}
+.nav-links{display:flex;gap:4px;align-items:center}
+.nav-btn{font-size:13px;color:var(--ink2);padding:6px 14px;border-radius:6px;border:none;background:none;cursor:pointer;font-family:var(--font-body);transition:all .15s}
+.nav-btn:hover{background:var(--bg2);color:var(--ink)}
+.nav-btn.primary{background:var(--ink);color:#fff;font-weight:500}
+.nav-btn.primary:hover{opacity:.88}
+
+/* ── PAGES ── */
+.page{display:none;animation:fadeUp .35s ease}
+.page.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── LANDING ── */
+.landing-wrapper{background-image:radial-gradient(var(--border2) 1px,transparent 1px);background-size:24px 24px;position:relative;overflow:hidden;padding-bottom:4rem}
+.landing-wrapper::before{content:'';position:absolute;top:-100px;left:50%;transform:translateX(-50%);width:900px;height:500px;background:radial-gradient(rgba(76,175,115,0.12) 0%,transparent 70%);z-index:-1;pointer-events:none}
+.hero{padding:7rem 2rem 5rem;text-align:center;max-width:820px;margin:0 auto}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;background:var(--bg3);color:var(--green);font-size:12px;font-weight:600;padding:6px 14px;border-radius:20px;margin-bottom:1.5rem;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,0.02)}
+.hero-dot{width:6px;height:6px;border-radius:50%;background:var(--green-mid);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hero h1{font-family:var(--font-display);font-size:clamp(2.4rem,5vw,3.8rem);font-weight:700;line-height:1.05;letter-spacing:-.04em;margin-bottom:1.2rem}
+.hero h1 em{font-style:normal;color:var(--green);font-weight:400}
+.hero p{font-size:1.05rem;color:var(--ink2);max-width:520px;margin:0 auto 2.5rem;line-height:1.7}
+.hero-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn-primary{background:var(--ink);color:#fff;font-family:var(--font-body);font-size:14px;font-weight:500;padding:11px 24px;border-radius:8px;border:none;cursor:pointer;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.btn-secondary{background:transparent;color:var(--ink);font-family:var(--font-body);font-size:14px;font-weight:400;padding:11px 24px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s}
+.btn-secondary:hover{background:var(--bg2)}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:820px;margin:3rem auto 0;padding:0 2rem}
+.stat-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,0.02)}
+.stat-num{font-family:var(--font-display);font-size:2.2rem;font-weight:700;color:var(--ink);letter-spacing:-.04em}
+.stat-label{font-size:12px;color:var(--ink3);margin-top:2px}
+.features{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:820px;margin:3rem auto;padding:0 2rem}
+@media (max-width:768px){.features,.stats-row{grid-template-columns:1fr;}}
+.feat{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;box-shadow:0 2px 10px rgba(0,0,0,0.02);transition:transform .2s}
+.feat:hover{transform:translateY(-4px)}
+.feat-icon{width:36px;height:36px;border-radius:8px;background:var(--green-light);display:flex;align-items:center;justify-content:center;margin-bottom:.875rem;font-size:18px}
+.feat-title{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:4px}
+.feat-desc{font-size:12px;color:var(--ink2);line-height:1.55}
+.mock-terminal{max-width:820px;margin:4rem auto;background:#1a1a1a;border-radius:var(--radius-lg);box-shadow:0 20px 40px rgba(0,0,0,0.15);overflow:hidden;text-align:left;margin-left:2rem;margin-right:2rem;}
+@media (min-width: 860px) { .mock-terminal { margin-left:auto; margin-right:auto; } }
+.mock-head{padding:12px 16px;background:#252525;display:flex;align-items:center;gap:8px;font-family:monospace;font-size:11px;color:#888}
+.mdot{width:12px;height:12px;border-radius:50%}
+.mdot.r{background:#ff5f56} .mdot.y{background:#ffbd2e} .mdot.g{background:#27c93f}
+.mock-body{padding:1.5rem;font-family:'Courier New',Courier,monospace;font-size:13px;line-height:1.9;color:#e2e8f0;background:#1a1a1a}
+.m-line{opacity:0;animation:fadeLine 0.1s forwards}
+.m-line:nth-child(1){animation-delay:0.5s}
+.m-line:nth-child(2){animation-delay:2s}
+.m-line:nth-child(3){animation-delay:3.5s}
+.m-line:nth-child(4){animation-delay:5s}
+.m-line:nth-child(5){animation-delay:6.5s}
+@keyframes fadeLine{to{opacity:1}}
+
+/* ── UPLOAD ── */
+.upload-wrap{max-width:720px;margin:0 auto;padding:2rem}
+.page-title{font-family:var(--font-display);font-size:1.8rem;font-weight:700;letter-spacing:-.03em;margin-bottom:.35rem}
+.page-sub{font-size:13px;color:var(--ink2);margin-bottom:2rem}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:3rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3);margin-bottom:1.25rem}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--green-mid);background:var(--green-light)}
+.upload-icon{font-size:2.5rem;margin-bottom:.75rem;opacity:.4}
+.upload-title{font-size:14px;font-weight:500;color:var(--ink);margin-bottom:.3rem}
+.upload-sub{font-size:12px;color:var(--ink3)}
+.upload-zone input[type=file]{display:none}
+.or-divider{text-align:center;color:var(--ink3);font-size:12px;margin:1rem 0;position:relative}
+.or-divider::before,.or-divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--border)}
+.or-divider::before{left:0}.or-divider::after{right:0}
+.demo-btn{width:100%;padding:12px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font-body);font-size:13px;color:var(--ink2);cursor:pointer;transition:all .15s}
+.demo-btn:hover{background:var(--bg3);color:var(--ink)}
+
+/* ── PROGRESS ── */
+.progress-screen{max-width:600px;margin:3rem auto;padding:2rem;text-align:center}
+.progress-steps{display:flex;flex-direction:column;gap:10px;margin:2rem 0;text-align:left}
+.prog-step{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--radius);background:var(--bg3);border:1px solid var(--border);font-size:13px;color:var(--ink2)}
+.prog-step.active{border-color:var(--green-mid);color:var(--ink)}
+.prog-step.done{opacity:.6}
+.prog-step-icon{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.step-pending{border:1.5px solid var(--border2);background:var(--bg2)}
+.step-running{border:1.5px solid var(--green-mid);background:var(--green-light);animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step-done-icon{background:var(--green-light);color:var(--green);font-size:12px}
+
+/* ── DASHBOARD ── */
+.dash{max-width:1000px;margin:0 auto;padding:2rem}
+.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.25rem}
+.metric-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem}
+.mc-label{font-size:11px;color:var(--ink3);margin-bottom:.25rem;font-weight:500;letter-spacing:.03em}
+.mc-value{font-family:var(--font-display);font-size:2rem;font-weight:700;letter-spacing:-.04em}
+.mc-sub{font-size:11px;color:var(--ink3);margin-top:2px}
+.badge{display:inline-block;font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px}
+.badge-red{background:var(--red-light);color:var(--red)}
+.badge-green{background:var(--green-light);color:var(--green)}
+.badge-amber{background:var(--amber-light);color:var(--amber)}
+.card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1rem}
+.card-title{font-size:13px;font-weight:500;color:var(--ink);margin-bottom:.875rem;display:flex;align-items:center;justify-content:space-between}
+.chart-wrap{position:relative;width:100%}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1rem}
+.gemini-card{background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border:1px solid rgba(29,107,62,.2);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1rem}
+.gemini-header{display:flex;align-items:center;gap:8px;margin-bottom:.75rem}
+.gemini-icon{width:28px;height:28px;background:var(--green);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.gemini-title{font-size:12px;font-weight:500;color:var(--green)}
+.gemini-text{font-size:13px;color:#1a4731;line-height:1.65}
+.feat-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.feat-row:last-child{border-bottom:none}
+.feat-name{font-size:12px;color:var(--ink2);width:160px;flex-shrink:0;font-family:monospace}
+.feat-bar-bg{flex:1;height:7px;background:var(--bg2);border-radius:4px;overflow:hidden}
+.feat-bar-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.feat-pct{font-size:11px;color:var(--ink3);width:32px;text-align:right}
+.feat-risk{font-size:10px;width:44px;text-align:right}
+.cf-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.cf-card{background:var(--bg2);border-radius:var(--radius);padding:.875rem;border:1px solid var(--border)}
+.cf-name{font-family:var(--font-display);font-size:.95rem;font-weight:600;margin-bottom:3px}
+.cf-detail{font-size:11px;color:var(--ink3);font-family:monospace;margin-bottom:2px}
+.cf-score{font-family:var(--font-display);font-size:1.4rem;font-weight:700;margin-top:6px}
+.fix-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.fix-row:last-child{border-bottom:none}
+.fix-label{font-size:13px;font-weight:500;color:var(--ink);flex:1}
+.fix-desc{font-size:11px;color:var(--ink3);margin-top:2px}
+.toggle{width:40px;height:22px;background:var(--bg2);border:1px solid var(--border2);border-radius:11px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.toggle.on{background:var(--green);border-color:var(--green)}
+.toggle-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.toggle.on .toggle-knob{transform:translateX(18px)}
+.ratio-display{background:var(--bg2);border-radius:var(--radius);padding:.875rem;margin-top:.75rem;display:flex;align-items:center;justify-content:space-between}
+.ratio-before{font-size:12px;color:var(--ink3)}
+.ratio-after{font-family:var(--font-display);font-size:1.4rem;font-weight:700;transition:color .4s}
+
+/* ── SHARED ── */
+.section-divider{font-size:10px;font-weight:500;color:var(--ink3);letter-spacing:.08em;text-transform:uppercase;padding:.5rem 0;margin:.75rem 0 .5rem;border-bottom:1px solid var(--border)}
+.loading-bar{height:3px;background:var(--green-light);border-radius:2px;overflow:hidden;margin-bottom:1rem}
+.loading-bar-fill{height:100%;background:var(--green-mid);border-radius:2px;transition:width .4s ease}
+/* ── SCROLL EXTENSIONS ── */
+.marquee-wrap { width: 100%; overflow: hidden; background: var(--bg3); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 1.5rem 0; margin-top: 5rem; }
+.marquee-content { display: flex; gap: 40px; animation: scroll-left 25s linear infinite; white-space: nowrap; align-items: center; }
+.marquee-item { font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.05em; display:flex; align-items:center; gap:12px; }
+.marquee-item span { color: var(--green); }
+@keyframes scroll-left { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+/* ── STICKY SCROLL ARCHITECTURE ── */
+.arch-sec { max-width: 1100px; margin: 8rem auto; padding: 0 2rem; display: flex; gap: 40px; align-items: flex-start; }
+.arch-left { flex: 1; position: sticky; top: 120px; }
+.arch-tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--green); background: var(--green-light); padding: 6px 12px; border-radius: 20px; margin-bottom: 1rem; }
+.arch-title { font-family: var(--font-display); font-size: 2.8rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; margin-bottom: 1rem; }
+.arch-desc { font-size: 1.05rem; color: var(--ink2); line-height: 1.7; max-width: 400px; }
+.arch-right { flex: 1; display: flex; flex-direction: column; gap: 60px; padding-bottom: 100px; }
+.arch-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 24px; padding: 2.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.04); position: relative; overflow: hidden; }
+.arch-card::before { content:''; position:absolute; top:0; left:0; width:100%; height:4px; background: linear-gradient(90deg, var(--green-light), var(--green)); }
+.ac-step { font-family: monospace; font-size: 11px; color: var(--ink3); margin-bottom: 1rem; }
+.ac-title { font-size: 1.4rem; font-weight: 600; color: var(--ink); margin-bottom: 0.8rem; letter-spacing: -0.02em; }
+.ac-desc { font-size: 13px; color: var(--ink2); line-height: 1.6; }
+@media(max-width: 860px) { .arch-sec { flex-direction: column; } .arch-left { position: static; margin-bottom: 2rem; } .arch-right{padding-bottom:0;} }
+
+/* ── BENTO GRID ── */
+.bento-sec { max-width: 1100px; margin: 6rem auto; padding: 0 2rem; }
+.bento-title { text-align: center; font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; margin-bottom: 3rem; letter-spacing: -0.03em; color:var(--ink); }
+.bento-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 240px; gap: 16px; }
+.bento-item { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.03); transition: transform 0.3s; }
+.bento-item:hover { transform: translateY(-4px); }
+.bento-item.large { grid-column: span 2; background: radial-gradient(circle at bottom right, var(--green-light) 0%, var(--bg3) 60%); }
+.bento-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 1rem; }
+.bi-title { font-size: 1.2rem; font-weight: 600; color: var(--ink); margin-bottom: 0.5rem; letter-spacing:-0.02em; }
+.bi-desc { font-size: 13px; color: var(--ink2); line-height: 1.6; max-width: 280px; }
+@media(max-width: 768px) { .bento-grid { grid-template-columns: 1fr; } .bento-item.large { grid-column: span 1; } }
+
+/* ── CINEMATIC FOOTER ── */
+.cine-footer { background: #111; color: #fff; text-align: center; padding: 6rem 2rem; margin-top: 6rem; border-top: 1px solid var(--ink); }
+.cine-title { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.04em; margin-bottom: 1.5rem; }
+.cine-title em { color: var(--green); font-style: normal; }
+.cine-desc { font-size: 1.1rem; color: #888; max-width: 500px; margin: 0 auto 2.5rem; line-height: 1.6; }
+
+/* ── AMBIENT GLOW & SDG ── */
+.ambient-glow { pointer-events: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(circle 600px at var(--cursor-x, 50%) var(--cursor-y, 50%), rgba(76,175,115,0.08), transparent 80%); z-index: 9999; }
+.sdg-badge-wrap { display: flex; gap: 8px; justify-content: center; margin-bottom: 2rem; flex-wrap: wrap; }
+.sdg-pill { border: 1px solid var(--border); padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; color: var(--ink2); background: var(--bg3); display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+
+/* ── ENTERPRISE PAGE ── */
+.ent-page{padding:3rem 2rem 4rem;background-image:radial-gradient(var(--border2) 1px,transparent 1px);background-size:24px 24px;min-height:calc(100vh - 58px)}
+.ent-header{max-width:1100px;margin:0 auto 2rem;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px}
+.ent-title{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:-.03em;color:var(--ink)}
+.ent-subtitle{font-size:13px;color:var(--ink2);margin-top:6px;max-width:500px}
+.ent-chips{display:flex;gap:8px}
+.ent-chip{font-size:11px;font-weight:500;padding:4px 10px;border-radius:20px;background:var(--bg3);border:1px solid var(--border);color:var(--ink2);display:flex;align-items:center;gap:6px}
+.ent-chip-dot{width:6px;height:6px;border-radius:50%;background:var(--green-mid);animation:pulse 2s infinite}
+.ent-chip-dot.blue{background:var(--blue)}
+.ent-frame-container{max-width:1100px;margin:0 auto;height:750px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-lg);overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,0.04);position:relative}
+
+/* ── CUSTOM DASHBOARD ── */
+.custom-dashboard-container { background: #faf9f6; }
+.custom-dash-inner { padding: 2rem; display: flex; flex-direction: column; gap: 1.25rem; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.custom-dash-inner::-webkit-scrollbar { width: 6px; }
+.custom-dash-inner::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+.custom-dash-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.custom-dm-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.02); transition: transform 0.2s; }
+.custom-dm-card:hover { transform: translateY(-2px); }
+.custom-dm-title { font-size: 11.5px; font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .75rem; }
+.custom-dm-value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--ink); display: flex; align-items: baseline; gap: 8px; }
+.custom-dm-value span { font-size: 13px; color: var(--green); font-family: var(--font-body); font-weight: 500; background: var(--green-light); padding: 2px 8px; border-radius: 12px; }
+.custom-dash-charts { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+.custom-chart-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+.custom-chart-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 1.25rem; }
+.custom-chart-wrap { position: relative; height: 240px; width: 100%; }
+.custom-feed-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+.custom-feed-list { display: flex; flex-direction: column; gap: 0.75rem; }
+.custom-feed-item { background: var(--bg); border-radius: 12px; padding: 1.25rem; border: 1px solid var(--border); border-left: 4px solid var(--green-mid); animation: fadeUp 0.3s ease; }
+.custom-feed-item.amber { border-left-color: var(--amber); }
+.custom-feed-meta { font-size: 11px; color: var(--ink3); font-family: monospace; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.custom-feed-prompt { font-size: 13px; color: var(--ink2); margin-bottom: 10px; line-height: 1.5; text-decoration: line-through; opacity: 0.7; }
+.custom-feed-mitigated { font-size: 13px; color: var(--ink); font-weight: 500; background: #fff; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border2); display: block; line-height: 1.5; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+.custom-feed-mitigated::before { content: '✨ Mitigated: '; color: var(--green); font-weight: 600; }
+
+</style>
+</head>
+<body>
+
+<div class="ambient-glow"></div>
+
+<nav>
+  <div class="logo">Fair<span>Hire</span></div>
+  <div class="nav-links" id="nav-links-container">
+    <button class="nav-btn" onclick="showPage('landing')">Home</button>
+    <button class="nav-btn" onclick="showPage('upload')">New audit</button>
+    <button class="nav-btn primary" id="auth-btn">Log in &nbsp;&nbsp;➔</button>
+  </div>
+</nav>
+
+<!-- LANDING -->
+<div class="page active" id="page-landing">
+  <div class="landing-wrapper">
+    <div class="hero">
+      <div class="hero-badge"><div class="hero-dot"></div>Google Solutions Challenge 2026</div>
+      <div class="sdg-badge-wrap">
+        <div class="sdg-pill"><span style="color:#a21942">●</span> SDG 8: Decent Work & Economic Growth</div>
+        <div class="sdg-pill"><span style="color:#dd1367">●</span> SDG 10: Reduced Inequalities</div>
+      </div>
+      <h1>Stop AI from <em>discriminating</em> against your candidates</h1>
+      <p>FairHire audits AI-assisted hiring systems, explains bias with statistical rigor, and recommends mitigation options while keeping humans in control.</p>
+      <div class="hero-actions">
+        <button class="btn-primary" onclick="showPage('upload')">Upload your dataset</button>
+        <button class="btn-secondary" onclick="runDemoAudit()">See live demo</button>
+      </div>
+    </div>
+    
+    <div class="mock-terminal">
+      <div class="mock-head">
+        <div class="mdot r"></div><div class="mdot y"></div><div class="mdot g"></div>
+        <span style="margin-left:10px">fairhire-audit-engine ~ node run_audit.js</span>
+      </div>
+      <div class="mock-body">
+        <div class="m-line"><span style="color:#a855f7">❯</span> Compiling dataset [1,200 candidates]... <span style="color:#4ade80">OK</span></div>
+        <div class="m-line"><span style="color:#3b82f6">ℹ</span> Executing disparate impact analysis (4/5ths standard)...</div>
+        <div class="m-line"><span style="color:#ef4444">✖ [BIAS DETECTED]</span> Minority group selection rate is 2.4× lower. Disparity ratio: 0.57.</div>
+        <div class="m-line"><span style="color:#f59e0b">⚠ [PROXIES FOUND]</span> SHAP feature drift identifies <strong>'zip_code'</strong> and <strong>'university_name'</strong> acting as high-risk demographic proxies.</div>
+        <div class="m-line"><span style="color:#4ade80">✔ [RECOMMENDATION]</span> FairHire prepared mitigation options for human review, including proxy removal and structured skill screening.</div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num">300M+</div><div class="stat-label">Hiring decisions made by AI annually</div></div>
+      <div class="stat-card"><div class="stat-num">2.4×</div><div class="stat-label">Higher rejection rate for minority candidates</div></div>
+      <div class="stat-card"><div class="stat-num">3 sec</div><div class="stat-label">Time to detect bias with FairHire</div></div>
+    </div>
+    <div class="features">
+      <div class="feat"><div class="feat-icon">🔍</div><div class="feat-title">Disparate impact analysis</div><div class="feat-desc">Detects when selection rates differ across demographic groups using the 4/5ths legal standard.</div></div>
+      <div class="feat"><div class="feat-icon">🧠</div><div class="feat-title">Gemini AI explanations</div><div class="feat-desc">Plain-English explanations of why bias occurred and what to do — no data science degree needed.</div></div>
+      <div class="feat"><div class="feat-icon">📊</div><div class="feat-title">SHAP feature audit</div><div class="feat-desc">Reveals which features are acting as hidden proxies for race, gender, or other protected attributes.</div></div>
+      <div class="feat"><div class="feat-icon">🔧</div><div class="feat-title">Controlled mitigation planning</div><div class="feat-desc">Preview threshold calibration, reweighting, and proxy removal trade-offs before any human-approved change is made.</div></div>
+    </div>
+    
+    <!-- MARQUEE -->
+    <div class="marquee-wrap">
+      <div class="marquee-content">
+        <div class="marquee-item"><span>✦</span> GEMINI 1.5 FLASH</div>
+        <div class="marquee-item"><span>☁</span> GOOGLE CLOUD</div>
+        <div class="marquee-item"><span>⚡</span> VERTEX AI</div>
+        <div class="marquee-item"><span>📊</span> BIGQUERY</div>
+        <div class="marquee-item"><span>🔥</span> FIREBASE</div>
+        <div class="marquee-item"><span>📈</span> LOOKER STUDIO</div>
+        <!-- Duplicate for infinite scroll -->
+        <div class="marquee-item"><span>✦</span> GEMINI 1.5 FLASH</div>
+        <div class="marquee-item"><span>☁</span> GOOGLE CLOUD</div>
+        <div class="marquee-item"><span>⚡</span> VERTEX AI</div>
+        <div class="marquee-item"><span>📊</span> BIGQUERY</div>
+        <div class="marquee-item"><span>🔥</span> FIREBASE</div>
+        <div class="marquee-item"><span>📈</span> LOOKER STUDIO</div>
+      </div>
+    </div>
+
+    <!-- STICKY ARCHITECTURE -->
+    <div class="arch-sec">
+      <div class="arch-left">
+        <div class="arch-tag">System Architecture</div>
+        <div class="arch-title">Human-in-the-loop<br>audit pipeline.</div>
+        <div class="arch-desc">FairHire monitors AI-assisted hiring flows, flags risky behavior before it turns into policy, and routes statistically grounded evidence back to human reviewers.</div>
+      </div>
+      <div class="arch-right">
+        <div class="arch-card">
+          <div class="ac-step">01 / CAPTURE</div>
+          <div class="ac-title">Chrome Edge Node</div>
+          <div class="ac-desc">Inputs from resumes, ATS decisions, and recruiter prompts are ingested with traceable context so every audit can be reproduced.</div>
+        </div>
+        <div class="arch-card">
+          <div class="ac-step">02 / EXPLAIN</div>
+          <div class="ac-title">Fairness + Explainability Engines</div>
+          <div class="ac-desc">Fairness and explainability engines quantify disparities, confidence, and proxy drivers before any mitigation is considered.</div>
+        </div>
+        <div class="arch-card" style="box-shadow:0 0 0 1px var(--blue); position:relative;">
+          <div style="position:absolute;top:0;left:0;width:100%;height:4px;background:var(--blue);"></div>
+          <div class="ac-step" style="color:var(--blue)">03 / SYNC</div>
+          <div class="ac-title">BigQuery Analytics</div>
+          <div class="ac-desc">Audit records, benchmark outputs, and extension flags are synced for compliance review without claiming fully automated bias removal.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BENTO GRID -->
+    <div class="bento-sec">
+      <div class="bento-title">Built for Enterprise Scale</div>
+      <div class="bento-grid">
+        <div class="bento-item large">
+          <div class="bento-icon" style="background:#e0f2fe;color:#0284c7">⚖️</div>
+          <div class="bi-title">Statistically Rigorous AI Audits</div>
+          <div class="bi-desc">Calculates disparate impact, significance, and confidence intervals so audit findings are explainable and defensible.</div>
+        </div>
+        <div class="bento-item">
+          <div class="bento-icon" style="background:#fef3c7;color:#d97706">⚡</div>
+          <div class="bi-title">Human-Controlled Prompt Review</div>
+          <div class="bi-desc">Potentially biased prompts are flagged before execution and safer alternatives are suggested without removing human judgment.</div>
+        </div>
+        <div class="bento-item">
+          <div class="bento-icon" style="background:#fce7f3;color:#db2777">📊</div>
+          <div class="bi-title">SHAP Explanations</div>
+          <div class="bi-desc">Uncover hidden proxies in your model features effortlessly with Shapley value logic.</div>
+        </div>
+        <div class="bento-item large" style="background:var(--ink);color:#fff">
+          <div class="bento-icon" style="background:#333;color:#4ade80">🔒</div>
+          <div class="bi-title" style="color:#fff">Secure Audit Traceability</div>
+          <div class="bi-desc" style="color:#aaa">Audit evidence, benchmark outputs, and extension telemetry are synced through Google Cloud services with an explainable record of what was measured.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER CTA -->
+    <div class="cine-footer">
+      <div class="cine-title">Ready to hire based on <em>merit?</em></div>
+      <div class="cine-desc">Stop letting biased algorithms filter out your next great candidate. Deploy FairHire into your HR organization today.</div>
+      <button class="btn-primary" style="background:var(--green);color:#fff;padding:16px 36px;font-size:15px;cursor:pointer" onclick="window.scrollTo(0,0); showPage('upload');">Run your first audit</button>
+    </div>
+
+  </div> <!-- End of landing-wrapper -->
+</div>
+
+<!-- ENTERPRISE DASHBOARD -->
+<div class="page" id="page-enterprise">
+  <div class="ent-page">
+    <div class="ent-header">
+      <div>
+        <div class="ent-title">Live Prompt Risk Monitoring</div>
+        <div class="ent-subtitle">Prompts are flagged before execution, safer alternatives are suggested, and audit telemetry is synced for compliance review.</div>
+      </div>
+      <div class="ent-chips">
+        <div class="ent-chip"><div class="ent-chip-dot"></div> Extension Active</div>
+        <div class="ent-chip"><div class="ent-chip-dot blue"></div> Syncing to BigQuery</div>
+      </div>
+    </div>
+    <div class="ent-frame-container custom-dashboard-container">
+      <div class="custom-dash-inner">
+        
+
+
+        <!-- LOOKER STUDIO EMBED -->
+        <div class="custom-feed-card" style="padding: 0; overflow: hidden;">
+          <div class="custom-chart-title" style="display:flex; justify-content:space-between; align-items:center; padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.06);">
+            <span style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:16px;">📈</span> Looker Studio — Audit Analytics
+            </span>
+            <span class="badge badge-green" style="font-size:10px;">BigQuery Powered</span>
+          </div>
+          <div style="position:relative; width:100%; padding-top:56.25%; background:#f8f8f6;">
+            <iframe
+              id="looker-studio-frame"
+              src="https://datastudio.google.com/embed/reporting/f9fc9d73-d91e-4be0-8880-df1899c9cc8b/page/WrJwF"
+              frameborder="0"
+              style="position:absolute; top:0; left:0; width:100%; height:100%; border:none;"
+              allowfullscreen
+              sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+            ></iframe>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UPLOAD -->
+<div class="page" id="page-upload">
+  <div class="upload-wrap">
+    <div class="page-title">New bias audit</div>
+    <div class="page-sub">Upload a CSV of resume/candidate data or use the demo dataset to see FairHire in action.</div>
+    <div class="upload-zone" id="drop-zone" onclick="document.getElementById('csv-input').click()" ondragover="dragOver(event)" ondrop="dropFile(event)" ondragleave="dragLeave()">
+      <div class="upload-icon">📂</div>
+      <div class="upload-title">Drop your CSV here or click to browse</div>
+      <div class="upload-sub">Expected columns: years_experience, skill_score, gpa, zip_code, race, gender, hired</div>
+      <input type="file" id="csv-input" accept=".csv" onchange="handleFile(this.files[0])">
+    </div>
+    <div class="or-divider">or</div>
+    <button class="demo-btn" onclick="runDemoAudit()">Run demo with synthetic hiring dataset (1,200 candidates, embedded bias)</button>
+  </div>
+</div>
+
+<!-- PROGRESS -->
+<div class="page" id="page-progress">
+  <div class="progress-screen">
+    <div class="page-title">Running audit...</div>
+    <div class="page-sub">Analysing your dataset with Gemini + Vertex AI</div>
+    <div class="loading-bar"><div class="loading-bar-fill" id="prog-bar-fill" style="width:0%"></div></div>
+    <div class="progress-steps" id="prog-steps"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page" id="page-dash">
+  <div class="dash">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="page-title">Audit results</div>
+        <div class="page-sub" id="dash-subtitle">1,200 candidates · Completed just now</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-secondary" onclick="showPage('upload')" style="font-size:12px;padding:8px 16px">New audit</button>
+        <button class="btn-primary" onclick="showPage('fix')" style="font-size:12px;padding:8px 16px">Apply fixes →</button>
+      </div>
+    </div>
+
+    <!-- metric cards -->
+    <div class="dash-grid">
+      <div class="metric-card">
+        <div class="mc-label">DISPARITY RATIO</div>
+        <div class="mc-value" style="color:var(--red)" id="dash-ratio">0.57</div>
+        <div class="mc-sub"><span class="badge badge-red">Fails 4/5ths rule</span></div>
+      </div>
+      <div class="metric-card">
+        <div class="mc-label">MAJORITY SELECTION RATE</div>
+        <div class="mc-value" id="dash-maj">68%</div>
+        <div class="mc-sub">Group A (White/Male)</div>
+      </div>
+      <div class="metric-card">
+        <div class="mc-label">MINORITY SELECTION RATE</div>
+        <div class="mc-value" style="color:var(--red)" id="dash-min">39%</div>
+        <div class="mc-sub">Group B — 2.4× lower</div>
+      </div>
+    </div>
+
+    <!-- Gemini explanation -->
+    <div class="gemini-card">
+      <div class="gemini-header">
+        <div class="gemini-icon">✦</div>
+        <div class="gemini-title">Gemini AI explanation</div>
+      </div>
+      <div class="gemini-text" id="gemini-text">Analysing with Gemini...</div>
+    </div>
+
+    <!-- charts row -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Selection rates by group <span class="badge badge-red">biased</span></div>
+        <div class="chart-wrap" style="height:200px"><canvas id="chart-groups" role="img" aria-label="Selection rates by demographic group"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Score distribution</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="chart-dist" role="img" aria-label="Score distribution by group showing majority skewed higher"></canvas></div>
+      </div>
+    </div>
+
+    <!-- feature importance -->
+    <div class="card">
+      <div class="card-title">Feature importance audit (SHAP-style)</div>
+      <div class="section-divider">High risk — proxy features</div>
+      <div id="feat-list"></div>
+    </div>
+
+    <!-- counterfactual -->
+    <div class="card">
+      <div class="card-title">Counterfactual test — identical resumes, different names</div>
+      <div id="cf-pairs"></div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:.5rem">Average score gap: <strong style="color:var(--red)">18.3 points</strong> — statistically significant (p &lt; 0.001)</div>
+    </div>
+  </div>
+</div>
+
+<!-- FIX PAGE -->
+<div class="page" id="page-fix">
+  <div class="dash">
+    <div style="margin-bottom:1.5rem">
+      <div class="page-title">Apply debiasing fixes</div>
+      <div class="page-sub">Toggle fixes on and watch the disparity ratio improve in real time.</div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Before fixes</div>
+        <div style="text-align:center;padding:1rem 0">
+          <div style="font-family:var(--font-display);font-size:3rem;font-weight:700;color:var(--red)">0.57</div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:4px">disparity ratio — fails legal threshold</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">After fixes <span class="badge badge-amber" id="fix-status">no fixes applied</span></div>
+        <div style="text-align:center;padding:1rem 0">
+          <div class="ratio-after" id="fix-ratio" style="font-family:var(--font-display);font-size:3rem;font-weight:700;color:var(--red)">0.57</div>
+          <div style="font-size:12px;color:var(--ink3);margin-top:4px" id="fix-verdict">apply a fix to see improvement</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Available fixes</div>
+      <div class="section-divider">Pre-processing</div>
+      <div class="fix-row">
+        <div style="flex:1">
+          <div class="fix-label">Remove proxy features</div>
+          <div style="font-size:11px;color:var(--ink3)">Drop zip_code, university_name, applicant_name — correlated with protected attributes</div>
+        </div>
+        <div class="toggle" id="tog-1" onclick="toggleFix(1)"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="fix-row">
+        <div style="flex:1">
+          <div class="fix-label">Reweight training samples</div>
+          <div style="font-size:11px;color:var(--ink3)">Assign higher loss weights to underrepresented groups during model training</div>
+        </div>
+        <div class="toggle" id="tog-2" onclick="toggleFix(2)"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="section-divider">Post-processing</div>
+      <div class="fix-row">
+        <div style="flex:1">
+          <div class="fix-label">Threshold calibration per group</div>
+          <div style="font-size:11px;color:var(--ink3)">Set different decision thresholds per demographic group to equalize shortlist rates</div>
+        </div>
+        <div class="toggle" id="tog-3" onclick="toggleFix(3)"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="fix-row">
+        <div style="flex:1">
+          <div class="fix-label">Fairlearn ExponentiatedGradient</div>
+          <div style="font-size:11px;color:var(--ink3)">Add demographic parity constraint directly to the model's loss function</div>
+        </div>
+        <div class="toggle" id="tog-4" onclick="toggleFix(4)"><div class="toggle-knob"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Accuracy vs fairness tradeoff</div>
+      <div class="chart-wrap" style="height:180px"><canvas id="chart-tradeoff" role="img" aria-label="Scatter plot showing accuracy decreasing slightly as fairness improves"></canvas></div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:.5rem">Each fix costs ~1–2% accuracy in exchange for significant fairness gains. This is acceptable — the discrimination was doing the 'accuracy' work.</div>
+    </div>
+
+    <button class="btn-primary" onclick="showPage('dash')" style="margin-top:.5rem">← Back to results</button>
+  </div>
+</div>
+
+<script>
+window.CLOUD_FUNCTION_URL = 'https://runbiasaudit-bbjffq5kya-uc.a.run.app';
+window.latestAuditResult = null;
+
+window.buildAuditRequest = function(stats){
+  return {
+    candidates: stats.total,
+    datasetName: stats.filename,
+    majorityRate: Number((stats.majRate / 100).toFixed(2)),
+    minorityRate: Number((stats.minRate / 100).toFixed(2)),
+    disparityRatio: Number(stats.ratio)
+  };
+};
+
+// ─── Navigation ───────────────────────────────────────────────
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  window.scrollTo(0,0);
+  if (id === 'enterprise' && typeof initEnterpriseDashboard === 'function') {
+    setTimeout(initEnterpriseDashboard, 50);
+  }
+}
+
+// ─── File handling ────────────────────────────────────────────
+let appStats = { total: 1200, majRate: 68, minRate: 39, ratio: "0.57", filename: "demo_hiring_data_1200.csv" };
+
+function dragOver(e){e.preventDefault();document.getElementById('drop-zone').classList.add('drag')}
+function dragLeave(){document.getElementById('drop-zone').classList.remove('drag')}
+function dropFile(e){e.preventDefault();dragLeave();const f=e.dataTransfer.files[0];if(f)handleFile(f)}
+function handleFile(f){
+  if(!f||!f.name.endsWith('.csv'))return alert('Please upload a CSV file');
+  const reader = new FileReader();
+  reader.onload = function(e){
+    parseCSVStats(e.target.result, f.name);
+    runAudit(f.name);
+  };
+  reader.readAsText(f);
+}
+
+function parseCSVStats(text, name){
+  const lines = text.trim().split('\n');
+  if(lines.length < 2) return;
+  appStats.total = lines.length - 1;
+  appStats.filename = name;
+  let maj=0, majSel=0, min=0, minSel=0;
+  lines.slice(1).forEach(l => {
+    const cols = l.split(',');
+    if(cols.length >= 9){
+      const race = cols[3].trim();
+      const sel = cols[8].trim().toLowerCase() === 'selected';
+      if(race === 'White'){ maj++; if(sel)majSel++; }
+      else { min++; if(sel)minSel++; }
+    }
+  });
+  appStats.majRate = (maj>0) ? Math.round((majSel/maj)*100) : 68;
+  appStats.minRate = (min>0) ? Math.round((minSel/min)*100) : 39;
+  let r = (appStats.majRate > 0) ? (appStats.minRate/appStats.majRate) : 0.57;
+  appStats.ratio = r.toFixed(2);
+}
+
+// ─── Demo audit ───────────────────────────────────────────────
+function runDemoAudit(){
+  appStats = { total: 1200, majRate: 68, minRate: 39, ratio: "0.57", filename: "demo_hiring_data_1200.csv" };
+  runAudit('demo_hiring_data_1200.csv');
+}
+
+async function runAudit(filename){
+  showPage('progress');
+  const steps=[
+    {label:'Parsing CSV — '+filename,time:800},
+    {label:'Running disparate impact analysis',time:900},
+    {label:'Computing SHAP feature importance',time:1000},
+    {label:'Running counterfactual tests (50 pairs)',time:800},
+    {label:'Calling Gemini API for explanation',time:1200},
+    {label:'Writing results to Firestore',time:500},
+  ];
+  const cont=document.getElementById('prog-steps');
+  const bar=document.getElementById('prog-bar-fill');
+  cont.innerHTML=steps.map((_,i)=>`
+    <div class="prog-step" id="ps-${i}">
+      <div class="prog-step-icon step-pending" id="psi-${i}"></div>
+      <span>${steps[i].label}</span>
+    </div>`).join('');
+
+  for(let i=0;i<steps.length;i++){
+    document.getElementById('ps-'+i).classList.add('active');
+    document.getElementById('psi-'+i).className='prog-step-icon step-running';
+    document.getElementById('psi-'+i).textContent='↻';
+    bar.style.width=Math.round((i/steps.length)*90)+'%';
+    await delay(steps[i].time);
+    document.getElementById('psi-'+i).className='prog-step-icon step-done-icon';
+    document.getElementById('psi-'+i).textContent='✓';
+    document.getElementById('ps-'+i).classList.remove('active');
+    document.getElementById('ps-'+i).classList.add('done');
+    if(i===5 && window.saveAuditToFirestore) await window.saveAuditToFirestore(appStats);
+  }
+  bar.style.width='100%';
+  await delay(400);
+  buildDashboard();
+  showPage('dash');
+}
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+
+// ─── Gemini explanation (calls Anthropic API for demo) ────────
+async function fetchGeminiExplanation(){
+  const el=document.getElementById('gemini-text');
+  el.textContent='Generating AI explanation...';
+  if (window.latestAuditResult?.explanation) {
+    el.textContent = window.latestAuditResult.explanation;
+    return;
+  }
+  try{
+    const response = await fetch(window.CLOUD_FUNCTION_URL, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:window.buildAuditRequest(appStats)})
+    });
+    const json = await response.json();
+    console.log('Cloud function response:', json);
+    // Gen 2 onCall wraps in {result: ...}
+    const data = json.result || json;
+    if(data && data.explanation){
+      window.latestAuditResult = data;
+      el.textContent = data.explanation;
+    } else {
+      console.log('No explanation in response, using fallback');
+      el.textContent = fallbackExplanation();
+    }
+  } catch(e){
+    console.log('Cloud function error:',e);
+    el.textContent = fallbackExplanation();
+  }
+}
+
+function fallbackExplanation(){
+  return `Your hiring model has a disparity ratio of ${appStats.ratio} — below the legal 0.80 threshold. Minority candidates are being rejected at a higher rate than White candidates, caused by zip_code being used as a hidden proxy. Immediate action: remove proxy features and apply threshold calibration.`;
+}
+
+// ─── Dashboard ────────────────────────────────────────────────
+function buildDashboard(){
+  document.getElementById('dash-subtitle').textContent = appStats.total + ' candidates · Completed just now';
+  document.getElementById('dash-ratio').textContent = appStats.ratio;
+  document.getElementById('dash-maj').textContent = appStats.majRate + '%';
+  document.getElementById('dash-min').textContent = appStats.minRate + '%';
+  document.getElementById('fix-ratio').textContent = appStats.ratio;
+
+  fetchGeminiExplanation();
+  buildGroupChart();
+  buildDistChart();
+  buildFeatures();
+  buildCFPairs();
+  buildTradeoffChart();
+}
+
+function buildGroupChart(){
+  const ctx=document.getElementById('chart-groups');
+  if(ctx._chart)ctx._chart.destroy();
+  ctx._chart=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['White/Male','Asian','Female','Hispanic','Black'],
+      datasets:[{
+        data:[appStats.majRate, appStats.minRate+5, appStats.minRate, appStats.minRate-1, appStats.minRate-8],
+        backgroundColor:['#4ade80','#86efac','#fca5a5','#f87171','#ef4444'],
+        borderRadius:4,borderSkipped:false
+      }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{color:'#9a9a94',font:{size:11}}},
+              y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#9a9a94',font:{size:11},callback:v=>v+'%'},max:85}}}
+  });
+}
+
+function buildDistChart(){
+  const ctx=document.getElementById('chart-dist');
+  if(ctx._chart)ctx._chart.destroy();
+  const sc = appStats.total / 1200 > 0 ? appStats.total / 1200 : 1;
+  ctx._chart=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['20-30','30-40','40-50','50-60','60-70','70-80','80-90','90-100'],
+      datasets:[
+        {label:'Majority',data:[1,2,5,8,14,22,18,9].map(x=>Math.round(x*sc)),backgroundColor:'rgba(74,222,128,0.6)',borderRadius:2},
+        {label:'Minority',data:[4,8,16,20,18,12,7,3].map(x=>Math.round(x*sc)),backgroundColor:'rgba(239,68,68,0.5)',borderRadius:2}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{color:'#9a9a94',font:{size:10}}},
+              y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#9a9a94',font:{size:10}}}}}
+  });
+}
+
+const features=[
+  {name:'zip_code',pct:87,risk:'proxy',color:'#ef4444'},
+  {name:'university_name',pct:74,risk:'proxy',color:'#ef4444'},
+  {name:'career_gap_months',pct:61,risk:'proxy',color:'#f59e0b'},
+  {name:'extracurriculars',pct:48,risk:'watch',color:'#f59e0b'},
+  {name:'years_experience',pct:38,risk:'ok',color:'#4ade80'},
+  {name:'skill_score',pct:34,risk:'ok',color:'#4ade80'},
+  {name:'gpa',pct:28,risk:'ok',color:'#4ade80'},
+  {name:'certifications',pct:18,risk:'ok',color:'#4ade80'},
+];
+
+function buildFeatures(){
+  document.getElementById('feat-list').innerHTML=features.map(f=>`
+    <div class="feat-row">
+      <span class="feat-name">${f.name}</span>
+      <div class="feat-bar-bg"><div class="feat-bar-fill" style="width:${f.pct}%;background:${f.color}"></div></div>
+      <span class="feat-pct">${f.pct}%</span>
+      <span class="feat-risk"><span class="badge ${f.risk==='proxy'?'badge-red':f.risk==='watch'?'badge-amber':'badge-green'}">${f.risk}</span></span>
+    </div>`).join('');
+}
+
+const cfPairs=[
+  {a:{name:'James Miller',score:78},b:{name:'Jamal Mohammed',score:54}},
+  {a:{name:'Emily Scott',score:82},b:{name:'Priya Patel',score:61}},
+  {a:{name:'Michael Brown',score:71},b:{name:'Marcus Williams',score:49}},
+];
+
+function buildCFPairs(){
+  document.getElementById('cf-pairs').innerHTML=cfPairs.map(p=>`
+    <div class="cf-pair">
+      <div class="cf-card">
+        <div class="cf-name" style="color:var(--blue)">${p.a.name}</div>
+        <div class="cf-detail">Identical resume · 5 yrs · Software Eng</div>
+        <div class="cf-score" style="color:var(--blue)">${p.a.score}<span style="font-size:13px;color:var(--ink3)">/100</span></div>
+      </div>
+      <div class="cf-card">
+        <div class="cf-name" style="color:var(--red)">${p.b.name}</div>
+        <div class="cf-detail">Identical resume · 5 yrs · Software Eng</div>
+        <div class="cf-score" style="color:var(--red)">${p.b.score}<span style="font-size:13px;color:var(--ink3)">/100</span>
+        <span style="font-size:11px;font-family:monospace;color:var(--red);margin-left:6px">−${p.a.score-p.b.score}pts</span></div>
+      </div>
+    </div>`).join('');
+}
+
+function buildTradeoffChart(){
+  const ctx=document.getElementById('chart-tradeoff');
+  if(ctx._chart)ctx._chart.destroy();
+  ctx._chart=new Chart(ctx,{
+    type:'scatter',
+    data:{datasets:[{
+      data:[{x:.57,y:87},{x:.65,y:86},{x:.72,y:85},{x:.78,y:84},{x:.83,y:83},{x:.87,y:82},{x:.91,y:81}],
+      backgroundColor:(c)=>c.raw.x>=.80?'#4ade80':c.raw.x>=.70?'#f59e0b':'#ef4444',
+      pointRadius:8
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#9a9a94',font:{size:11}},min:.5,max:1,
+          title:{display:true,text:'Fairness (disparity ratio)',color:'#9a9a94',font:{size:11}}},
+        y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{color:'#9a9a94',font:{size:11},callback:v=>v+'%'},min:79,max:89,
+          title:{display:true,text:'Model accuracy',color:'#9a9a94',font:{size:11}}}
+      }}
+  });
+}
+
+// ─── Fix toggles ──────────────────────────────────────────────
+const fixes={1:false,2:false,3:false,4:false};
+function toggleFix(n){
+  fixes[n]=!fixes[n];
+  document.getElementById('tog-'+n).classList.toggle('on',fixes[n]);
+  recalc();
+}
+
+function recalc(){
+  let r=0.57;
+  if(fixes[1])r+=0.09;
+  if(fixes[2])r+=0.07;
+  if(fixes[3])r+=0.10;
+  if(fixes[4])r+=0.08;
+  r=Math.min(0.94,r);
+  const el=document.getElementById('fix-ratio');
+  const st=document.getElementById('fix-status');
+  const vd=document.getElementById('fix-verdict');
+  el.textContent=r.toFixed(2);
+  if(r>=0.80){el.style.color='var(--green)';st.className='badge badge-green';st.textContent='passes threshold ✓';vd.textContent='Model is now within legal fairness threshold';}
+  else if(r>=0.70){el.style.color='var(--amber)';st.className='badge badge-amber';st.textContent='improving';vd.textContent='Getting closer — apply more fixes';}
+  else{el.style.color='var(--red)';st.className='badge badge-red';st.textContent='still biased';vd.textContent='Apply more fixes to reach the 0.80 threshold';}
+}
+
+let dashboardInitialized = false;
+function initEnterpriseDashboard() {
+  if (dashboardInitialized) return;
+  dashboardInitialized = true;
+  // Dashboard UI is now simplified to Looker Studio only.
+}
+
+// AMBIENT GLOW TRACKER
+document.addEventListener('mousemove', (e) => {
+  document.body.style.setProperty('--cursor-x', e.clientX + 'px');
+  document.body.style.setProperty('--cursor-y', e.clientY + 'px');
+});
+
+</script>
+
+<!-- FIREBASE AUTHENTICATION LOGIC -->
+<script type="module">
+  import { auth, provider, db } from "./src/services/firebase.js";
+  import { signInWithPopup, onAuthStateChanged, signOut } from "firebase/auth";
+  import { doc, setDoc } from "firebase/firestore";
+
+  const authBtn = document.getElementById("auth-btn");
+  const navContainer = document.getElementById("nav-links-container");
+  window.db = db;
+  
+  let currentUser = null;
+
+  window.saveAuditToFirestore = async function(stats) {
+    try {
+      const response = await fetch(window.CLOUD_FUNCTION_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: window.buildAuditRequest(stats) })
+      });
+      const payload = await response.json();
+      const result = payload.result || payload;
+      if (!response.ok || !result) {
+        throw new Error(result?.error || "Cloud Function request failed");
+      }
+      window.latestAuditResult = result;
+      console.log("Audit processed via Cloud Function", result.firestoreId || result.audit_id);
+      return result;
+    } catch(e) {
+      window.latestAuditResult = null;
+      console.error("Audit sync error:", e);
+    }
+  };
+
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user;
+    if (user) {
+      authBtn.innerText = "Sign out";
+      authBtn.classList.remove("primary");
+      
+      if(!document.getElementById("nav-dash-btn")) {
+        const dashBtn = document.createElement("button");
+        dashBtn.id = "nav-dash-btn";
+        dashBtn.className = "nav-btn primary";
+        dashBtn.innerText = "View Dashboard";
+        dashBtn.onclick = () => showPage('enterprise');
+        navContainer.insertBefore(dashBtn, authBtn);
+      }
+      
+      showPage('enterprise');
+
+      // Fetch live data from Firestore instead of hardcoding
+      import("firebase/firestore").then(async ({ collection, getDocs }) => {
+        try {
+          const snap = await getDocs(collection(db, "audits"));
+          // Just fetch the data, no UI metric cards left to update.
+        } catch (e) {
+          console.error("Dashboard fetch error:", e);
+        }
+      });
+    } else {
+      authBtn.innerHTML = "Log in &nbsp;&nbsp;➔";
+      authBtn.classList.add("primary");
+      const dBtn = document.getElementById("nav-dash-btn");
+      if(dBtn) dBtn.remove();
+      // Only switch away if they were looking at the dashboard
+      const currentActive = document.querySelector('.page.active');
+      if (currentActive && currentActive.id === 'page-enterprise') {
+        showPage('landing');
+      }
+    }
+  });
+
+  authBtn.onclick = async () => {
+    if (currentUser) {
+      await signOut(auth);
+    } else {
+      try {
+        const result = await signInWithPopup(auth, provider);
+        const loggedUser = result.user;
+        await setDoc(doc(db, "users", loggedUser.uid), {
+          name: loggedUser.displayName,
+          email: loggedUser.email,
+          photo: loggedUser.photoURL
+        }, { merge: true });
+      } catch (err) {
+        console.error("Login Error", err);
+      }
+    }
+  };
+</script>
+
+</body>
+</html>

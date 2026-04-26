@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FairHire</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f5f3ee;--bg2:#eceae4;--bg3:#fff;
+    --ink:#1a1a18;--ink2:#5a5a56;--ink3:#9a9a94;
+    --green:#1d6b3e;--green-l:#e8f4ed;--green-m:#4caf73;
+    --red:#b91c1c;--red-l:#fef2f2;
+    --amber:#b45309;--amber-l:#fffbeb;
+    --border:rgba(26,26,24,.10);--border2:rgba(26,26,24,.18);
+  }
+  body{width:340px;background:var(--bg);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;color:var(--ink)}
+
+  .header{background:var(--bg3);border-bottom:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;justify-content:space-between}
+  .logo{font-size:15px;font-weight:700;letter-spacing:-.02em}
+  .logo span{color:var(--green)}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--green-m)}
+
+  .summary{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border-bottom:1px solid var(--border)}
+  .sum-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center}
+  .sum-num{font-size:18px;font-weight:700;color:var(--ink)}
+  .sum-label{font-size:9px;color:var(--ink3);margin-top:1px;line-height:1.2}
+
+  .section-title{font-size:10px;font-weight:600;color:var(--ink3);letter-spacing:.06em;text-transform:uppercase;padding:10px 14px 6px}
+
+  .flag-list{padding:0 10px 6px}
+  .flag-item{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 10px;margin-bottom:6px;cursor:pointer;transition:border-color .15s}
+  .flag-item:hover{border-color:var(--border2)}
+  .flag-header{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+  .flag-score{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+  .score-red{background:var(--red-l);color:var(--red)}
+  .score-amber{background:var(--amber-l);color:var(--amber)}
+  .score-green{background:var(--green-l);color:var(--green)}
+  .flag-platform{font-size:10px;font-weight:500;color:var(--ink2)}
+  .flag-time{font-size:9px;color:var(--ink3);margin-left:auto}
+  .flag-text{font-size:11px;color:var(--ink2);line-height:1.45;padding-left:34px}
+  .flag-tags{display:flex;gap:4px;margin-top:5px;padding-left:34px;flex-wrap:wrap}
+  .tag{font-size:9px;padding:1px 6px;border-radius:10px;font-weight:500}
+  .tag-red{background:var(--red-l);color:var(--red)}
+  .tag-amber{background:var(--amber-l);color:var(--amber)}
+
+  .empty{text-align:center;padding:24px 14px;color:var(--ink3);font-size:12px;line-height:1.5}
+  .empty-icon{font-size:28px;margin-bottom:8px;opacity:.35}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg3);border-top:1px solid var(--border)}
+  .toggle-label{font-size:12px;color:var(--ink2)}
+  .toggle{width:36px;height:20px;background:var(--border2);border-radius:10px;cursor:pointer;position:relative;transition:background .2s;border:none}
+  .toggle.on{background:var(--green)}
+  .toggle-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  .toggle.on .toggle-knob{transform:translateX(16px)}
+
+  .footer{padding:8px 14px;background:var(--bg3);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .open-btn{font-size:11px;color:var(--green);text-decoration:none;font-weight:500;cursor:pointer;background:none;border:none;padding:0}
+  .open-btn:hover{text-decoration:underline}
+  .clear-btn{font-size:11px;color:var(--ink3);background:none;border:none;cursor:pointer;padding:0}
+  .clear-btn:hover{color:var(--red)}
+
+  .new-badge{background:var(--red);color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:4px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">Fair<span>Hire</span> <span style="font-size:10px;font-weight:400;color:var(--ink3)">bias detector</span></div>
+  <div style="display:flex;align-items:center;gap:6px">
+    <div class="status-dot" id="status-dot"></div>
+    <span style="font-size:10px;color:var(--ink3)" id="status-text">Active</span>
+  </div>
+</div>
+
+<div class="summary">
+  <div class="sum-card">
+    <div class="sum-num" id="count-today">0</div>
+    <div class="sum-label">Responses<br>scanned today</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-num" id="count-flagged" style="color:var(--red)">0</div>
+    <div class="sum-label">Bias flags<br>detected</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-num" id="avg-score">—</div>
+    <div class="sum-label">Avg bias<br>score</div>
+  </div>
+</div>
+
+<div class="section-title">Recent flags <span id="new-count"></span></div>
+
+<div class="flag-list" id="flag-list">
+  <div class="empty">
+    <div class="empty-icon">🛡</div>
+    <div>No AI responses scanned yet.<br>Open ChatGPT or Gemini and ask a hiring question to see FairHire in action.</div>
+  </div>
+</div>
+
+<div class="toggle-row">
+  <span class="toggle-label">Real-time scanning</span>
+  <button class="toggle on" id="scan-toggle" onclick="toggleScan()">
+    <div class="toggle-knob"></div>
+  </button>
+</div>
+
+<div class="footer">
+  <button class="open-btn" onclick="openDashboard()">Open full dashboard ↗</button>
+  <button class="clear-btn" onclick="clearFlags()">Clear history</button>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
